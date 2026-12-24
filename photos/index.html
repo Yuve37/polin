@@ -149,13 +149,21 @@ function readSlice(blob) {
   });
 }
 
-async function uploadOne(q) {
-  const f = q.f;
-  q.state = "up"; q.st.className = "st"; q.st.textContent = "0%";
-  const who = $("who").value.trim() || "ללא שם";
-  const loc = await call("startUpload", code, f.name, f.type || "application/octet-stream", f.size, who, group);
+function putDirect(loc, f, q) {
+  // sends the file straight from the phone to Google Drive, with live progress
+  return new Promise((ok, fail) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", loc);
+    x.upload.onprogress = e => { if (e.lengthComputable) { const p = Math.round(e.loaded / e.total * 100); q.bar.style.width = p + "%"; q.st.textContent = p + "%"; } };
+    x.onload = () => (x.status === 200 || x.status === 201) ? ok() : fail(new Error("HTTP " + x.status));
+    x.onerror = () => fail(new Error("NET"));
+    x.send(f);
+  });
+}
+
+async function putViaScript(loc, f, q) {
+  // slower fallback: in 4MB parts through the script
   let start = 0;
-  if (f.size === 0) throw new Error("קובץ ריק");
   while (start < f.size) {
     const part = f.slice(start, Math.min(start + CHUNK, f.size));
     const b64 = await readSlice(part);
@@ -169,18 +177,39 @@ async function uploadOne(q) {
     q.bar.style.width = pct + "%"; q.st.textContent = pct + "%";
     if (res.done) break;
   }
+}
+
+async function uploadOne(q) {
+  const f = q.f;
+  if (f.size === 0) throw new Error("קובץ ריק");
+  q.state = "up"; q.st.className = "st"; q.st.textContent = "מתחיל…";
+  const who = $("who").value.trim() || "ללא שם";
+  const type = f.type || "application/octet-stream";
+  let done = false;
+  for (let attempt = 0; attempt < 2 && !done; attempt++) {
+    const loc = await api({ action: "upStart", code, name: f.name, type, size: f.size, who, group, origin: location.origin });
+    try { await putDirect(loc, f, q); done = true; }
+    catch (e) {
+      if (attempt === 1) { const loc2 = await call("startUpload", code, f.name, type, f.size, who, group); await putViaScript(loc2, f, q); done = true; }
+    }
+  }
   q.state = "done"; q.st.className = "st ok"; q.st.textContent = "✓ הועלה"; q.bar.style.width = "100%";
 }
 
 $("go").onclick = async () => {
   if (!$("who").value.trim()) { $("who").focus(); $("who").placeholder = "כתבו את השם שלכם"; return; }
   busy = true; refreshBtn();
-  for (const q of queue) {
-    if (q.state !== "wait" && q.state !== "fail") continue;
-    try { await uploadOne(q); }
-    catch (e) { q.state = "fail"; q.st.className = "st bad"; q.st.textContent = "נכשל · לחצו העלאה שוב"; }
-    refreshBtn();
+  const todo = queue.filter(q => q.state === "wait" || q.state === "fail");
+  let i = 0;
+  async function worker() {
+    while (i < todo.length) {
+      const q = todo[i++];
+      try { await uploadOne(q); }
+      catch (e) { q.state = "fail"; q.st.className = "st bad"; q.st.textContent = "נכשל · לחצו העלאה שוב"; }
+      refreshBtn();
+    }
   }
+  await Promise.all([worker(), worker(), worker()]); // 3 files at a time
   busy = false; refreshBtn();
 };
 window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
