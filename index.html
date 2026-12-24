@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#24476b">
+<link rel="apple-touch-icon" href="icon.png">
+<title>נוכחות · מסע לפולין 2027</title>
+<style>
+  :root { --ink:#16202a; --mid:#5b6670; --rule:#dfe3e7; --bg:#f4f5f7; --ok:#1d7a46; --okbg:#e3f3ea; --bad:#b3261e; --badbg:#fbe7e5; --acc:#24476b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--rule); padding:10px 14px 0; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:17px; margin:0; }
+  .sync { font-size:12px; color:var(--mid); }
+  .sync.warn { color:var(--bad); }
+  .tabs { display:flex; gap:4px; margin-top:8px; }
+  .tabs button { flex:1; border:0; background:none; padding:10px 4px; font-size:15px; color:var(--mid); border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--ink); border-color:var(--acc); font-weight:600; }
+  main { padding:12px 14px 120px; max-width:640px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--rule); border-radius:12px; padding:12px; margin-bottom:12px; }
+  label { font-size:13px; color:var(--mid); display:block; margin-bottom:4px; }
+  input[type=text] { width:100%; font-size:16px; padding:10px; border:1px solid var(--rule); border-radius:8px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; }
+  .seg button { flex:1; min-width:70px; padding:10px; font-size:15px; border:1px solid var(--rule); border-radius:8px; background:#fff; }
+  .seg button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { font-size:13px; padding:6px 10px; border:1px solid var(--rule); border-radius:16px; background:#fff; }
+  .row { display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--rule); }
+  .row:last-child { border-bottom:0; }
+  .who { flex:1; min-width:0; }
+  .who b { font-size:16px; font-weight:600; }
+  .who small { color:var(--mid); margin-right:6px; }
+  .note-in { margin-top:6px; font-size:14px !important; padding:6px 8px !important; }
+  .st { width:74px; padding:12px 0; font-size:15px; font-weight:600; border-radius:10px; border:1px solid var(--rule); background:#fff; color:var(--mid); }
+  .st.p { background:var(--okbg); color:var(--ok); border-color:var(--ok); }
+  .st.m { background:var(--badbg); color:var(--bad); border-color:var(--bad); }
+  .nb { border:0; background:none; font-size:18px; padding:6px; color:var(--mid); }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--rule); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; z-index:10; }
+  .bar .cnt { font-size:15px; flex:1; }
+  .bar .cnt b { font-size:20px; }
+  .btn { padding:13px 18px; font-size:16px; font-weight:600; border-radius:10px; border:0; background:var(--acc); color:#fff; }
+  .btn.sec { background:#fff; color:var(--acc); border:1px solid var(--acc); }
+  .btn:disabled { opacity:.45; }
+  .sum { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+  .sum .card { margin:0; text-align:center; padding:10px 6px; }
+  .sum .n { font-size:22px; font-weight:700; }
+  .sum .s { font-size:12px; color:var(--mid); }
+  .hist h3 { margin:0 0 2px; font-size:16px; }
+  .meta { font-size:13px; color:var(--mid); }
+  .miss { margin-top:8px; font-size:14px; }
+  .miss span { display:inline-block; background:var(--badbg); color:var(--bad); border-radius:12px; padding:2px 8px; margin:2px 0 2px 4px; }
+  .notes { margin-top:6px; font-size:13px; color:var(--mid); }
+  .pend { font-size:12px; color:var(--bad); }
+  .ok { color:var(--ok); font-weight:600; }
+  .empty { text-align:center; color:var(--mid); padding:30px 10px; }
+  .toast { position:fixed; bottom:84px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20; }
+  .toast.show { opacity:1; }
+.ic { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; border:1px solid var(--rule); background:#fff; text-decoration:none; }
+  .ic svg { width:19px; height:19px; }
+  .ic.wa svg { fill:#1f9d55; } .ic.tel svg { fill:var(--acc); }
+  .miss a { color:inherit; text-decoration:none; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header id="hdr" class="hidden">
+  <div class="top"><h1>נוכחות · מסע לפולין</h1><span class="sync" id="sync">מתחבר…</span></div>
+  <div class="tabs"><button id="tabCount" class="on">ספירה</button><button id="tabHist">מצב והיסטוריה</button></div>
+</header>
+
+<main>
+  <div class="card hidden" id="why" style="border-color:var(--bad);font-size:14px;line-height:1.5"></div>
+  <section id="login" class="card">
+    <label>קוד גישה</label>
+    <input type="text" id="code" autocomplete="off" inputmode="text">
+    <div style="height:10px"></div>
+    <button class="btn" id="enter" style="width:100%">כניסה</button>
+    <div class="pend hidden" id="loginErr" style="margin-top:8px">קוד שגוי</div>
+  </section>
+  <section id="vCount" class="hidden">
+    <div class="card">
+      <label>מי סופר</label>
+      <input type="text" id="who" placeholder="השם שלך" autocomplete="off">
+    </div>
+    <div class="card">
+      <label>קבוצה</label>
+      <div class="seg" id="grp"></div>
+    </div>
+    <div class="card">
+      <label>איפה סופרים</label>
+      <input type="text" id="place" placeholder="למשל: עלייה לאוטובוס אחרי מיידנק" autocomplete="off">
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="card" id="list"></div>
+  </section>
+
+  <section id="vHist" class="hidden">
+    <div class="sum" id="sum"></div>
+    <div class="seg" id="hgrp" style="margin-bottom:12px"></div>
+    <div id="hist"></div>
+  </section>
+</main>
+
+<div class="bar hidden" id="bar">
+  <div class="cnt" id="cnt"></div>
+  <button class="btn sec" id="allIn">כולם נוכחים</button>
+  <button class="btn" id="save">שמירה</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let ROSTER = [];
+const GROUPS = { 1:"קבוצה 1 · אביטוב ויעל", 2:"קבוצה 2 · שי ותהל", 3:"קבוצה 3 · לורן ואור" };
+const PLACES = ["בוקר במלון","עלייה לאוטובוס","ירידה מהאוטובוס","סיום אתר","ארוחה","ערב במלון","כיבוי אורות","שדה התעופה"];
+let byId = {};
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fullName = s => s.f + " " + s.l;
+
+const WA_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.6 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+const TEL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
+function contactLink(kind, s) {
+  const a = document.createElement("a");
+  a.className = "ic " + kind; a.target = kind === "wa" ? "_blank" : "_self"; a.rel = "noopener";
+  a.href = kind === "wa" ? "https://wa.me/" + s.p : "tel:+" + s.p;
+  a.setAttribute("aria-label", (kind === "wa" ? "וואטסאפ ל" : "שיחה ל") + fullName(s));
+  a.innerHTML = kind === "wa" ? WA_SVG : TEL_SVG; // static icon markup only
+  a.onclick = e => e.stopPropagation();
+  return a;
+}
+
+// ---- local storage (wrapped: may be unavailable)
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+// ---- state
+let group = ls.get("att.group", 1);
+let histGroup = 0;
+let marks = {};   // id -> "p" | "m"
+let notes = {};   // id -> text
+let openNote = null;
+let server = [];  // counts from db
+let pending = ls.get("att.pending", []); // counts not yet saved to db
+let db = null, dbState = "connecting", writeDenied = false;
+
+$("who").value = ls.get("att.who", "");
+$("who").addEventListener("input", e => ls.set("att.who", e.target.value.trim()));
+
+// ---- group selectors
+function segButtons(host, current, includeAll, onPick) {
+  host.textContent = "";
+  const opts = includeAll ? [[0, "הכל"], [1, "1"], [2, "2"], [3, "3"]] : [[1, "קבוצה 1"], [2, "קבוצה 2"], [3, "קבוצה 3"]];
+  for (const [v, t] of opts) {
+    const b = el("button", v === current ? "on" : "", t);
+    b.onclick = () => onPick(v);
+    host.append(b);
+  }
+}
+function renderGroup() {
+  segButtons($("grp"), group, false, v => {
+    if (v === group) return;
+    if (Object.keys(marks).length && !confirm("לעבור קבוצה? הסימונים בספירה הנוכחית יימחקו.")) return;
+    group = v; ls.set("att.group", v); marks = {}; notes = {}; openNote = null; renderGroup(); renderList();
+  });
+}
+
+// ---- place chips
+for (const p of PLACES) { const b = el("button", "", p); b.onclick = () => { $("place").value = p; }; $("chips").append(b); }
+
+// ---- count list
+function students() { return ROSTER.filter(s => s.g === group); }
+function renderList() {
+  const host = $("list"); host.textContent = "";
+  const h = el("div", "meta", GROUPS[group]); h.style.marginBottom = "4px"; host.append(h);
+  for (const s of students()) {
+    const row = el("div", "row");
+    const who = el("div", "who");
+    who.append(el("b", "", fullName(s)), el("small", "", s.c));
+    if (openNote === s.id || notes[s.id]) {
+      const inp = el("input", "note-in"); inp.type = "text"; inp.placeholder = "הערה (למשל: בשירותים, עם המלווה)";
+      inp.value = notes[s.id] || "";
+      inp.oninput = () => { const v = inp.value.trim(); if (v) notes[s.id] = v; else delete notes[s.id]; };
+      who.append(inp);
+      if (openNote === s.id) setTimeout(() => inp.focus(), 0);
+    }
+    const nb = el("button", "nb", "✎"); nb.title = "הערה"; nb.setAttribute("aria-label", "הערה ל" + fullName(s));
+    nb.onclick = () => { openNote = openNote === s.id ? null : s.id; renderList(); };
+    const st = el("button", "st");
+    const m = marks[s.id];
+    st.textContent = m === "p" ? "נוכח ✓" : m === "m" ? "חסר" : "—";
+    if (m) st.classList.add(m);
+    st.onclick = () => { marks[s.id] = marks[s.id] === "p" ? "m" : marks[s.id] === "m" ? undefined : "p"; if (!marks[s.id]) delete marks[s.id]; renderList(); };
+    if (s.p) row.append(who, contactLink("wa", s), contactLink("tel", s), nb, st); else row.append(who, nb, st);
+    host.append(row);
+  }
+  renderCounter();
+}
+function renderCounter() {
+  const list = students();
+  const p = list.filter(s => marks[s.id] === "p").length;
+  const m = list.filter(s => marks[s.id] === "m").length;
+  const c = $("cnt"); c.textContent = "";
+  c.append(el("b", "", p + "/" + list.length), document.createTextNode(" נוכחים"));
+  if (m) c.append(document.createTextNode(" · " + m + " חסרים"));
+}
+$("allIn").onclick = () => { for (const s of students()) if (marks[s.id] !== "m") marks[s.id] = "p"; renderList(); };
+
+// ---- save
+$("save").onclick = () => {
+  const who = $("who").value.trim(), place = $("place").value.trim();
+  if (!who) { toast("כתבו מי סופר"); $("who").focus(); return; }
+  if (!place) { toast("כתבו איפה סופרים"); $("place").focus(); return; }
+  const list = students();
+  const unmarked = list.filter(s => !marks[s.id]).length;
+  if (unmarked && !confirm(unmarked + " תלמידים לא סומנו. הם יישמרו כחסרים. לשמור?")) return;
+  const present = list.filter(s => marks[s.id] === "p").map(s => s.id);
+  const missing = list.filter(s => marks[s.id] !== "p").map(s => s.id);
+  const n = {}; for (const s of list) if (notes[s.id]) n[s.id] = notes[s.id];
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), group, place, by: who, at: Date.now(), total: list.length, present, missing, notes: n };
+  pending.push(rec); ls.set("att.pending", pending);
+  marks = {}; notes = {}; openNote = null; $("place").value = "";
+  renderList(); renderHist(); flush();
+  toast(missing.length ? "נשמר · חסרים " + missing.length : "נשמר · כולם נוכחים");
+};
+
+// ---- server
+let code = "";
+// כתובת ה-API של Apps Script (נקבעת אחרי הפריסה)
+const API_URL = "__API_URL__";
+const ACTIONS = { apiInit: "init", apiCounts: "counts", apiSave: "save" };
+async function call(fn, c, payload) {
+  const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: ACTIONS[fn], code: c, recs: payload }), signal: ctrl.signal, redirect: "follow" });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || "ERROR");
+    return j.data;
+  } finally { clearTimeout(tm); }
+}
+let flushing = false, online = null;
+async function flush() {
+  if (!code || flushing || !pending.length) { renderSync(); return; }
+  flushing = true;
+  try {
+    const saved = await call("apiSave", code, pending.slice(0, 20));
+    const done = new Set(saved);
+    const justSaved = pending.filter(p => done.has(p.id));
+    pending = pending.filter(p => !done.has(p.id)); ls.set("att.pending", pending);
+    for (const r of justSaved) if (!server.some(c => c.id === r.id)) server.push(r);
+    online = true;
+  } catch (e) { online = false; }
+  flushing = false; renderSync(); renderHist();
+  if (pending.length && online) flush();
+}
+async function refresh() {
+  if (!code) return;
+  try { server = await call("apiCounts", code); online = true; ls.set("att.counts", server); }
+  catch (e) { online = false; }
+  renderHist(); renderSync();
+}
+window.addEventListener("online", () => { flush(); refresh(); });
+setInterval(() => { flush(); refresh(); }, 20000);
+
+function renderSync() {
+  const s = $("sync"); s.classList.remove("warn");
+  if (online === null) s.textContent = "מתחבר…";
+  else if (!online) { s.textContent = pending.length ? "אין רשת · " + pending.length + " ממתינות" : "אין רשת"; s.classList.add("warn"); }
+  else if (pending.length) { s.textContent = pending.length + " ממתינות לסנכרון"; s.classList.add("warn"); }
+  else s.textContent = "מסונכרן ✓";
+}
+
+// ---- history
+function allCounts() {
+  const seen = new Set(server.map(c => c.id));
+  return [...server, ...pending.filter(p => !seen.has(p.id)).map(p => ({ ...p, _pending: true }))].sort((a, b) => b.at - a.at);
+}
+const fmt = t => new Date(t).toLocaleString("he-IL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+function renderHist() {
+  const all = allCounts();
+  // summary: latest count per group
+  const sum = $("sum"); sum.textContent = "";
+  for (const g of [1, 2, 3]) {
+    const last = all.find(c => c.group === g);
+    const c = el("div", "card");
+    c.append(el("div", "s", "קבוצה " + g));
+    if (last) {
+      const n = el("div", "n", last.present.length + "/" + last.total);
+      if (!last.missing.length) n.classList.add("ok");
+      c.append(n, el("div", "s", last.place + " · " + fmt(last.at)));
+    } else c.append(el("div", "n", "—"), el("div", "s", "אין ספירה"));
+    sum.append(c);
+  }
+  segButtons($("hgrp"), histGroup, true, v => { histGroup = v; renderHist(); });
+  const host = $("hist"); host.textContent = "";
+  const list = all.filter(c => !histGroup || c.group === histGroup);
+  if (!list.length) { host.append(el("div", "empty", "עוד אין ספירות.")); return; }
+  for (const c of list) {
+    const card = el("div", "card hist");
+    card.append(el("h3", "", c.place));
+    const meta = el("div", "meta", "קבוצה " + c.group + " · " + fmt(c.at) + " · " + c.by + " · ");
+    const tally = el("span", c.missing.length ? "" : "ok", c.present.length + "/" + c.total + " נוכחים");
+    meta.append(tally); card.append(meta);
+    if (c._pending) card.append(el("div", "pend", "עדיין לא סונכרן"));
+    if (c.missing.length) {
+      const m = el("div", "miss"); m.append(document.createTextNode("חסרים: "));
+      for (const id of c.missing) {
+        const s = byId[id], chip = el("span");
+        if (s && s.p) { const a = el("a", "", "📞 " + fullName(s)); a.href = "tel:+" + s.p; a.target = "_self"; a.rel = "noopener"; chip.append(a); }
+        else chip.textContent = s ? fullName(s) : id;
+        m.append(chip);
+      }
+      card.append(m);
+    }
+    const ns = Object.entries(c.notes || {});
+    if (ns.length) {
+      const nd = el("div", "notes");
+      for (const [id, t] of ns) nd.append(el("div", "", "✎ " + (byId[id] ? fullName(byId[id]) : id) + ": " + t));
+      card.append(nd);
+    }
+    host.append(card);
+  }
+}
+
+// ---- tabs
+function tab(which) {
+  $("tabCount").classList.toggle("on", which === "c"); $("tabHist").classList.toggle("on", which === "h");
+  $("vCount").classList.toggle("hidden", which !== "c"); $("vHist").classList.toggle("hidden", which !== "h");
+  $("bar").classList.toggle("hidden", which !== "c");
+  if (which === "h") renderHist();
+}
+$("tabCount").onclick = () => tab("c"); $("tabHist").onclick = () => tab("h");
+
+let tt; function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("show"), 2200); }
+
+// ---- boot
+function setRoster(r) { ROSTER = r; byId = Object.fromEntries(ROSTER.map(s => [s.id, s])); }
+function showApp() {
+  $("login").classList.add("hidden"); $("hdr").classList.remove("hidden");
+  tab("c");
+  renderGroup(); renderList(); renderHist(); renderSync();
+}
+async function login(c) {
+  $("enter").disabled = true; $("loginErr").classList.add("hidden");
+  try {
+    const data = await call("apiInit", c);
+    code = c; ls.set("att.code", c); online = true;
+    setRoster(data.roster); ls.set("att.roster", data.roster);
+    server = data.counts; ls.set("att.counts", server);
+    showApp(); flush();
+  } catch (e) {
+    const cached = ls.get("att.roster", null);
+    if (String(e && e.message).indexOf("BAD_CODE") >= 0) { $("loginErr").textContent = "קוד שגוי"; $("loginErr").classList.remove("hidden"); }
+    else if (cached && ls.get("att.code", "") === c) { code = c; online = false; setRoster(cached); server = ls.get("att.counts", []); showApp(); }
+    else { $("loginErr").textContent = "אין חיבור. נסו שוב."; $("loginErr").classList.remove("hidden"); }
+  }
+  $("enter").disabled = false;
+}
+$("enter").onclick = () => login($("code").value.trim());
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") login($("code").value.trim()); });
+if (ls.get("att.code", "")) login(ls.get("att.code", ""));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
