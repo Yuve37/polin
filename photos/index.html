@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>העלאת תמונות · מסע לפולין</title>
+<meta name="theme-color" content="#24476b">
+<link rel="apple-touch-icon" href="../icon.png">
+<style>
+  :root { --ink:#16202a; --mid:#5b6670; --rule:#dfe3e7; --bg:#f4f5f7; --acc:#24476b; --ok:#1d7a46; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:520px; margin:0 auto; padding:18px 14px 40px; }
+  h1 { font-size:21px; margin:4px 0 2px; }
+  .sub { color:var(--mid); font-size:14px; margin-bottom:16px; }
+  .card { background:#fff; border:1px solid var(--rule); border-radius:12px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:13px; color:var(--mid); margin-bottom:5px; }
+  input[type=text], input[type=password] { width:100%; font-size:16px; padding:11px; border:1px solid var(--rule); border-radius:8px; }
+  .seg { display:flex; gap:6px; }
+  .seg button { flex:1; padding:11px 4px; font-size:15px; border:1px solid var(--rule); border-radius:8px; background:#fff; }
+  .seg button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .pick { display:block; text-align:center; padding:26px 10px; border:2px dashed var(--acc); border-radius:12px; color:var(--acc); font-size:18px; font-weight:600; background:#fff; cursor:pointer; }
+  .pick small { display:block; font-weight:400; font-size:13px; color:var(--mid); margin-top:4px; }
+  #files { display:none; }
+  .btn { width:100%; padding:14px; font-size:17px; font-weight:600; border:0; border-radius:10px; background:var(--acc); color:#fff; }
+  .btn:disabled { opacity:.45; }
+  .item { padding:10px 0; border-bottom:1px solid var(--rule); }
+  .item:last-child { border-bottom:0; }
+  .nm { font-size:14px; display:flex; justify-content:space-between; gap:8px; }
+  .nm span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st { font-size:13px; color:var(--mid); white-space:nowrap; }
+  .st.ok { color:var(--ok); font-weight:600; } .st.bad { color:var(--bad); }
+  .prog { height:6px; background:var(--rule); border-radius:3px; margin-top:6px; overflow:hidden; }
+  .prog div { height:100%; width:0; background:var(--acc); transition:width .2s; }
+  .err { color:var(--bad); font-size:14px; margin-top:8px; }
+  .note { font-size:13px; color:var(--mid); text-align:center; margin-top:14px; line-height:1.5; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>העלאת תמונות וסרטונים</h1>
+  <div class="sub">מסע לפולין · משלחת 53 · <a href="../" style="color:inherit">לאפליקציית הנוכחות</a></div>
+
+  <section id="login" class="card">
+    <label>קוד גישה</label>
+    <input type="password" id="code" autocomplete="off">
+    <div style="height:10px"></div>
+    <button class="btn" id="enter">כניסה</button>
+    <div class="err hidden" id="loginErr">קוד שגוי</div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <label>השם שלך</label>
+      <input type="text" id="who" placeholder="למשל: תהל" autocomplete="off">
+      <div style="height:12px"></div>
+      <label>קבוצה</label>
+      <div class="seg" id="grp">
+        <button data-g="קבוצה 1">1</button><button data-g="קבוצה 2">2</button><button data-g="קבוצה 3">3</button><button data-g="צוות">צוות</button>
+      </div>
+    </div>
+
+    <label class="pick" for="files">בחירת תמונות וסרטונים<small>אפשר לבחור כמה קבצים יחד</small></label>
+    <input type="file" id="files" multiple accept="image/*,video/*">
+
+    <div class="card hidden" id="listCard"><div id="list"></div></div>
+    <button class="btn hidden" id="go">העלאה</button>
+    <div class="note">הקבצים נשמרים בתיקייה של המסע לפי יום. אפשר להמשיך לצלם בזמן ההעלאה, אבל צריך להשאיר את הדף פתוח עד שהכול מסומן ✓.<br>בסרטונים ארוכים עדיף להעלות בוויי-פיי.</div>
+  </section>
+</main>
+
+<script>
+const CHUNK = 4 * 1024 * 1024; // 4MB, a multiple of 256KB as Drive requires
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+let code = "", group = store.get("up.group"), queue = [], busy = false;
+
+const API_URL = "https://script.google.com/macros/s/AKfycbykaNvyWL_o_Z3MNPq6QDw3Gnhg4bKrFqtJM1dHXIZAreuLmn2bZmxgjPClpeORX5E1eg/exec";
+async function api(body) {
+  const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 120000);
+  try {
+    const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), signal: ctrl.signal });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || "ERROR");
+    return j.data;
+  } finally { clearTimeout(tm); }
+}
+function call(fn, ...a) {
+  if (fn === "checkCode") return api({ action: "check", code: a[0] });
+  if (fn === "startUpload") return api({ action: "upStart", code: a[0], name: a[1], type: a[2], size: a[3], who: a[4], group: a[5] });
+  if (fn === "uploadChunk") return api({ action: "upChunk", code: a[0], loc: a[1], b64: a[2], start: a[3], total: a[4] });
+}
+
+// ---- login
+async function tryCode(c) {
+  $("enter").disabled = true;
+  try {
+    if (await call("checkCode", c)) {
+      code = c; store.set("up.code", c);
+      $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    } else { $("loginErr").classList.remove("hidden"); }
+  } catch (e) { $("loginErr").textContent = "אין חיבור. נסו שוב."; $("loginErr").classList.remove("hidden"); }
+  $("enter").disabled = false;
+}
+$("enter").onclick = () => tryCode($("code").value.trim());
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") tryCode($("code").value.trim()); });
+if (store.get("up.code")) tryCode(store.get("up.code"));
+
+// ---- name and group
+$("who").value = store.get("up.who");
+$("who").addEventListener("input", e => store.set("up.who", e.target.value.trim()));
+function paintGroup() { for (const b of $("grp").children) b.classList.toggle("on", b.dataset.g === group); }
+for (const b of $("grp").children) b.onclick = () => { group = b.dataset.g; store.set("up.group", group); paintGroup(); };
+paintGroup();
+
+// ---- file list
+const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + "MB";
+$("files").onchange = e => {
+  for (const f of e.target.files) {
+    const row = document.createElement("div"); row.className = "item";
+    const nm = document.createElement("div"); nm.className = "nm";
+    const a = document.createElement("span"); a.textContent = f.name;
+    const st = document.createElement("span"); st.className = "st"; st.textContent = mb(f.size);
+    nm.append(a, st);
+    const pr = document.createElement("div"); pr.className = "prog"; const bar = document.createElement("div"); pr.append(bar);
+    row.append(nm, pr); $("list").append(row);
+    queue.push({ f, st, bar, state: "wait" });
+  }
+  e.target.value = "";
+  $("listCard").classList.remove("hidden"); $("go").classList.remove("hidden");
+  refreshBtn();
+};
+function refreshBtn() {
+  const left = queue.filter(q => q.state === "wait" || q.state === "fail").length;
+  $("go").disabled = busy || !left;
+  $("go").textContent = busy ? "מעלה…" : left ? "העלאה (" + left + ")" : "הכול הועלה ✓";
+}
+
+function readSlice(blob) {
+  return new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1] || "");
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function uploadOne(q) {
+  const f = q.f;
+  q.state = "up"; q.st.className = "st"; q.st.textContent = "0%";
+  const who = $("who").value.trim() || "ללא שם";
+  const loc = await call("startUpload", code, f.name, f.type || "application/octet-stream", f.size, who, group);
+  let start = 0;
+  if (f.size === 0) throw new Error("קובץ ריק");
+  while (start < f.size) {
+    const part = f.slice(start, Math.min(start + CHUNK, f.size));
+    const b64 = await readSlice(part);
+    let res, tries = 0;
+    for (;;) {
+      try { res = await call("uploadChunk", code, loc, b64, start, f.size); break; }
+      catch (e) { if (++tries >= 3) throw e; await new Promise(r => setTimeout(r, 2000 * tries)); }
+    }
+    start += part.size;
+    const pct = Math.round(start / f.size * 100);
+    q.bar.style.width = pct + "%"; q.st.textContent = pct + "%";
+    if (res.done) break;
+  }
+  q.state = "done"; q.st.className = "st ok"; q.st.textContent = "✓ הועלה"; q.bar.style.width = "100%";
+}
+
+$("go").onclick = async () => {
+  if (!$("who").value.trim()) { $("who").focus(); $("who").placeholder = "כתבו את השם שלכם"; return; }
+  busy = true; refreshBtn();
+  for (const q of queue) {
+    if (q.state !== "wait" && q.state !== "fail") continue;
+    try { await uploadOne(q); }
+    catch (e) { q.state = "fail"; q.st.className = "st bad"; q.st.textContent = "נכשל · לחצו העלאה שוב"; }
+    refreshBtn();
+  }
+  busy = false; refreshBtn();
+};
+window.addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>

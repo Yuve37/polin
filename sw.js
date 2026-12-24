@@ -1,5 +1,5 @@
 // Keeps the app shell on the phone so it opens without a connection.
-const CACHE = "polin-v3";
+const CACHE = "polin-v4";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
