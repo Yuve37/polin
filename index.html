@@ -231,7 +231,7 @@ $("save").onclick = () => {
 // ---- server
 let code = "";
 // כתובת ה-API של Apps Script (נקבעת אחרי הפריסה)
-const API_URL = "__API_URL__";
+const API_URL = "https://script.google.com/macros/s/AKfycbykaNvyWL_o_Z3MNPq6QDw3Gnhg4bKrFqtJM1dHXIZAreuLmn2bZmxgjPClpeORX5E1eg/exec";
 const ACTIONS = { apiInit: "init", apiCounts: "counts", apiSave: "save" };
 async function call(fn, c, payload) {
   const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 25000);
